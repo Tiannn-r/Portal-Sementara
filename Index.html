@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <base target="_top">
+  <title>Portal Project Apps Script</title>
+  <?!= include('Style'); ?>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <h1 class="app-title">Portal Project Apps Script</h1>
+      </div>
+      <button type="button" id="btnAddProject" class="btn btn-primary">+ Project</button>
+    </header>
+
+    <section class="summary-bar" aria-label="Ringkasan status project">
+      <button type="button" class="summary-chip is-active" data-status="">
+        <span class="summary-label">Total</span>
+        <span class="summary-count" id="countTotal">0</span>
+      </button>
+      <button type="button" class="summary-chip" data-status="Ide">
+        <span class="summary-dot dot-ide" aria-hidden="true"></span>
+        <span class="summary-label">Ide</span>
+        <span class="summary-count" id="countIde">0</span>
+      </button>
+      <button type="button" class="summary-chip" data-status="Dikerjakan">
+        <span class="summary-dot dot-dikerjakan" aria-hidden="true"></span>
+        <span class="summary-label">Dikerjakan</span>
+        <span class="summary-count" id="countDikerjakan">0</span>
+      </button>
+      <button type="button" class="summary-chip" data-status="Aktif">
+        <span class="summary-dot dot-aktif" aria-hidden="true"></span>
+        <span class="summary-label">Aktif</span>
+        <span class="summary-count" id="countAktif">0</span>
+      </button>
+      <button type="button" class="summary-chip" data-status="Arsip">
+        <span class="summary-dot dot-arsip" aria-hidden="true"></span>
+        <span class="summary-label">Arsip</span>
+        <span class="summary-count" id="countArsip">0</span>
+      </button>
+    </section>
+
+    <section class="toolbar" aria-label="Pencarian dan filter">
+      <div class="search-field">
+        <input
+          type="search"
+          id="searchInput"
+          class="input"
+          placeholder="Cari nama atau deskripsi project..."
+          aria-label="Cari project"
+          autocomplete="off"
+        >
+      </div>
+      <div class="filter-group">
+        <select id="statusFilter" class="select" aria-label="Filter status">
+          <option value="">Semua Status</option>
+          <option value="Ide">Ide</option>
+          <option value="Dikerjakan">Dikerjakan</option>
+          <option value="Aktif">Aktif</option>
+          <option value="Arsip">Arsip</option>
+        </select>
+        <select id="categoryFilter" class="select" aria-label="Filter kategori">
+          <option value="">Semua Kategori</option>
+        </select>
+      </div>
+    </section>
+
+    <main id="mainContent">
+      <div id="loadingState" class="state-box" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <p class="state-title">Memuat daftar project...</p>
+      </div>
+
+      <div id="errorState" class="state-box is-hidden" role="alert">
+        <p class="state-title" id="errorStateMessage">Gagal memuat data project.</p>
+        <button type="button" id="btnRetryLoad" class="btn btn-secondary">Coba Lagi</button>
+      </div>
+
+      <div id="emptyState" class="state-box is-hidden">
+        <p class="state-title" id="emptyStateTitle">Belum ada project.</p>
+        <p class="state-desc" id="emptyStateDesc">Klik "+ Project" untuk menambahkan project pertama Anda.</p>
+        <button type="button" id="btnResetFilters" class="btn btn-secondary is-hidden">Reset Filter</button>
+      </div>
+
+      <div id="projectGrid" class="project-grid is-hidden" aria-live="polite"></div>
+    </main>
+  </div>
+
+  <!-- Modal Tambah / Ubah Project -->
+  <div id="projectModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="projectModalTitle" class="modal-title">Tambah Project</h2>
+        <button type="button" id="btnCloseProjectModal" class="icon-btn" aria-label="Tutup">&times;</button>
+      </div>
+
+      <form id="projectForm" novalidate>
+        <input type="hidden" id="fieldId">
+
+        <div id="formErrorBanner" class="alert-error is-hidden" role="alert"></div>
+
+        <div class="form-group">
+          <label for="fieldNama" class="form-label">Nama Project <span class="required">*</span></label>
+          <input type="text" id="fieldNama" class="input" maxlength="120" required placeholder="Contoh: Portal Inventaris Gudang">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="fieldKategori" class="form-label">Kategori</label>
+            <input type="text" id="fieldKategori" class="input" list="kategoriSuggestions" maxlength="60" placeholder="Contoh: Inventaris, Absensi, Laporan">
+            <datalist id="kategoriSuggestions"></datalist>
+          </div>
+
+          <div class="form-group">
+            <label for="fieldStatus" class="form-label">Status <span class="required">*</span></label>
+            <select id="fieldStatus" class="select" required>
+              <option value="Ide">Ide</option>
+              <option value="Dikerjakan">Dikerjakan</option>
+              <option value="Aktif">Aktif</option>
+              <option value="Arsip">Arsip</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="fieldDeskripsi" class="form-label">Deskripsi</label>
+          <textarea id="fieldDeskripsi" class="textarea" rows="2" maxlength="500" placeholder="Fungsi singkat project"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="fieldUrlWebapp" class="form-label">URL Web App</label>
+          <input type="url" id="fieldUrlWebapp" class="input" placeholder="https://script.google.com/macros/s/...">
+        </div>
+
+        <div class="form-group">
+          <label for="fieldUrlScript" class="form-label">URL Script Editor</label>
+          <input type="url" id="fieldUrlScript" class="input" placeholder="https://script.google.com/d/...">
+        </div>
+
+        <div class="form-group">
+          <label for="fieldUrlSheet" class="form-label">URL Spreadsheet</label>
+          <input type="url" id="fieldUrlSheet" class="input" placeholder="https://docs.google.com/spreadsheets/d/...">
+        </div>
+
+        <div class="form-group">
+          <label for="fieldCatatan" class="form-label">Catatan</label>
+          <textarea id="fieldCatatan" class="textarea" rows="2" maxlength="1000" placeholder="Catatan bebas (jangan simpan password atau API key di sini)"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btnCancelProjectModal" class="btn btn-secondary">Batal</button>
+          <button type="submit" id="btnSaveProject" class="btn btn-primary">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Hapus -->
+  <div id="deleteModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+    <div class="modal-dialog modal-dialog-sm">
+      <div class="modal-header">
+        <h2 id="deleteModalTitle" class="modal-title">Hapus Project</h2>
+        <button type="button" id="btnCloseDeleteModal" class="icon-btn" aria-label="Tutup">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="confirm-text">
+          Yakin ingin menghapus project <strong id="deleteProjectName"></strong>? Tindakan ini tidak dapat dibatalkan.
+        </p>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" id="btnCancelDelete" class="btn btn-secondary">Batal</button>
+        <button type="button" id="btnConfirmDelete" class="btn btn-danger">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi -->
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <?!= include('Script'); ?>
+</body>
+</html>

@@ -1,0 +1,694 @@
+<script>
+(function () {
+  'use strict';
+
+  var ALLOWED_STATUSES = ['Ide', 'Dikerjakan', 'Aktif', 'Arsip'];
+  var STATUS_BADGE_CLASSES = {
+    Ide: 'badge-ide',
+    Dikerjakan: 'badge-dikerjakan',
+    Aktif: 'badge-aktif',
+    Arsip: 'badge-arsip'
+  };
+
+  var state = {
+    projects: [],
+    searchQuery: '',
+    statusFilter: '',
+    categoryFilter: '',
+    isLoading: true,
+    isSaving: false,
+    isDeleting: false,
+    pendingDeleteId: null
+  };
+
+  var el = {
+    btnAddProject: document.getElementById('btnAddProject'),
+    summaryChips: document.querySelectorAll('.summary-chip'),
+    countTotal: document.getElementById('countTotal'),
+    countIde: document.getElementById('countIde'),
+    countDikerjakan: document.getElementById('countDikerjakan'),
+    countAktif: document.getElementById('countAktif'),
+    countArsip: document.getElementById('countArsip'),
+
+    searchInput: document.getElementById('searchInput'),
+    statusFilter: document.getElementById('statusFilter'),
+    categoryFilter: document.getElementById('categoryFilter'),
+
+    loadingState: document.getElementById('loadingState'),
+    errorState: document.getElementById('errorState'),
+    errorStateMessage: document.getElementById('errorStateMessage'),
+    btnRetryLoad: document.getElementById('btnRetryLoad'),
+    emptyState: document.getElementById('emptyState'),
+    emptyStateTitle: document.getElementById('emptyStateTitle'),
+    emptyStateDesc: document.getElementById('emptyStateDesc'),
+    btnResetFilters: document.getElementById('btnResetFilters'),
+    projectGrid: document.getElementById('projectGrid'),
+
+    projectModal: document.getElementById('projectModal'),
+    projectModalTitle: document.getElementById('projectModalTitle'),
+    btnCloseProjectModal: document.getElementById('btnCloseProjectModal'),
+    btnCancelProjectModal: document.getElementById('btnCancelProjectModal'),
+    projectForm: document.getElementById('projectForm'),
+    formErrorBanner: document.getElementById('formErrorBanner'),
+    fieldId: document.getElementById('fieldId'),
+    fieldNama: document.getElementById('fieldNama'),
+    fieldKategori: document.getElementById('fieldKategori'),
+    kategoriSuggestions: document.getElementById('kategoriSuggestions'),
+    fieldStatus: document.getElementById('fieldStatus'),
+    fieldDeskripsi: document.getElementById('fieldDeskripsi'),
+    fieldUrlWebapp: document.getElementById('fieldUrlWebapp'),
+    fieldUrlScript: document.getElementById('fieldUrlScript'),
+    fieldUrlSheet: document.getElementById('fieldUrlSheet'),
+    fieldCatatan: document.getElementById('fieldCatatan'),
+    btnSaveProject: document.getElementById('btnSaveProject'),
+
+    deleteModal: document.getElementById('deleteModal'),
+    deleteProjectName: document.getElementById('deleteProjectName'),
+    btnCloseDeleteModal: document.getElementById('btnCloseDeleteModal'),
+    btnCancelDelete: document.getElementById('btnCancelDelete'),
+    btnConfirmDelete: document.getElementById('btnConfirmDelete'),
+
+    toastContainer: document.getElementById('toastContainer')
+  };
+
+  function init() {
+    bindEvents();
+    loadProjects();
+  }
+
+  function bindEvents() {
+    el.btnAddProject.addEventListener('click', function () {
+      openProjectModal(null);
+    });
+
+    el.btnRetryLoad.addEventListener('click', loadProjects);
+    el.btnResetFilters.addEventListener('click', resetFilters);
+
+    el.searchInput.addEventListener('input', function (event) {
+      state.searchQuery = event.target.value;
+      renderProjects();
+    });
+
+    el.statusFilter.addEventListener('change', function (event) {
+      state.statusFilter = event.target.value;
+      syncSummaryChips();
+      renderProjects();
+    });
+
+    el.categoryFilter.addEventListener('change', function (event) {
+      state.categoryFilter = event.target.value;
+      renderProjects();
+    });
+
+    Array.prototype.forEach.call(el.summaryChips, function (chip) {
+      chip.addEventListener('click', function () {
+        var clickedStatus = chip.getAttribute('data-status') || '';
+        if (clickedStatus === '') {
+          state.statusFilter = '';
+        } else {
+          state.statusFilter = state.statusFilter === clickedStatus ? '' : clickedStatus;
+        }
+        el.statusFilter.value = state.statusFilter;
+        syncSummaryChips();
+        renderProjects();
+      });
+    });
+
+    el.projectForm.addEventListener('submit', handleFormSubmit);
+    el.btnCloseProjectModal.addEventListener('click', closeProjectModal);
+    el.btnCancelProjectModal.addEventListener('click', closeProjectModal);
+    el.projectModal.addEventListener('click', function (event) {
+      if (event.target === el.projectModal) {
+        closeProjectModal();
+      }
+    });
+
+    el.btnCloseDeleteModal.addEventListener('click', closeDeleteModal);
+    el.btnCancelDelete.addEventListener('click', closeDeleteModal);
+    el.btnConfirmDelete.addEventListener('click', handleConfirmDelete);
+    el.deleteModal.addEventListener('click', function (event) {
+      if (event.target === el.deleteModal) {
+        closeDeleteModal();
+      }
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        if (!el.projectModal.classList.contains('is-hidden')) {
+          closeProjectModal();
+        } else if (!el.deleteModal.classList.contains('is-hidden')) {
+          closeDeleteModal();
+        }
+      }
+    });
+  }
+
+  function loadProjects() {
+    state.isLoading = true;
+    showState('loading');
+
+    google.script.run
+      .withSuccessHandler(function (projects) {
+        state.isLoading = false;
+        state.projects = Array.isArray(projects) ? projects : [];
+        sortProjectsDescending();
+        refreshDerivedUI();
+      })
+      .withFailureHandler(function (err) {
+        state.isLoading = false;
+        el.errorStateMessage.textContent = extractErrorMessage(err, 'Gagal memuat daftar project.');
+        showState('error');
+      })
+      .getProjects();
+  }
+
+  function refreshDerivedUI() {
+    updateSummaryCounts();
+    syncSummaryChips();
+    updateCategoryControls();
+    renderProjects();
+  }
+
+  function sortProjectsDescending() {
+    state.projects.sort(function (a, b) {
+      var timeA = a && a.diubah ? Date.parse(a.diubah) : 0;
+      var timeB = b && b.diubah ? Date.parse(b.diubah) : 0;
+      if (isNaN(timeA)) timeA = 0;
+      if (isNaN(timeB)) timeB = 0;
+      return timeB - timeA;
+    });
+  }
+
+  function updateSummaryCounts() {
+    var counts = {
+      Total: state.projects.length,
+      Ide: 0,
+      Dikerjakan: 0,
+      Aktif: 0,
+      Arsip: 0
+    };
+
+    state.projects.forEach(function (project) {
+      if (Object.prototype.hasOwnProperty.call(counts, project.status)) {
+        counts[project.status] += 1;
+      }
+    });
+
+    el.countTotal.textContent = String(counts.Total);
+    el.countIde.textContent = String(counts.Ide);
+    el.countDikerjakan.textContent = String(counts.Dikerjakan);
+    el.countAktif.textContent = String(counts.Aktif);
+    el.countArsip.textContent = String(counts.Arsip);
+  }
+
+  function syncSummaryChips() {
+    Array.prototype.forEach.call(el.summaryChips, function (chip) {
+      var chipStatus = chip.getAttribute('data-status') || '';
+      if (chipStatus === state.statusFilter) {
+        chip.classList.add('is-active');
+      } else {
+        chip.classList.remove('is-active');
+      }
+    });
+  }
+
+  function updateCategoryControls() {
+    var categoryMap = {};
+    state.projects.forEach(function (project) {
+      var cat = typeof project.kategori === 'string' ? project.kategori.trim() : '';
+      if (cat) {
+        categoryMap[cat] = true;
+      }
+    });
+
+    var categories = Object.keys(categoryMap).sort(function (a, b) {
+      return a.localeCompare(b, 'id');
+    });
+
+    var previousSelection = state.categoryFilter;
+    el.categoryFilter.textContent = '';
+
+    var defaultOption = document.createElement('option');
+    defaultOption.value = '';
+    defaultOption.textContent = 'Semua Kategori';
+    el.categoryFilter.appendChild(defaultOption);
+
+    el.kategoriSuggestions.textContent = '';
+
+    categories.forEach(function (cat) {
+      var filterOpt = document.createElement('option');
+      filterOpt.value = cat;
+      filterOpt.textContent = cat;
+      el.categoryFilter.appendChild(filterOpt);
+
+      var dataOpt = document.createElement('option');
+      dataOpt.value = cat;
+      el.kategoriSuggestions.appendChild(dataOpt);
+    });
+
+    if (previousSelection && Object.prototype.hasOwnProperty.call(categoryMap, previousSelection)) {
+      el.categoryFilter.value = previousSelection;
+    } else {
+      state.categoryFilter = '';
+      el.categoryFilter.value = '';
+    }
+  }
+
+  function getFilteredProjects() {
+    var q = state.searchQuery.trim().toLowerCase();
+    var status = state.statusFilter;
+    var category = state.categoryFilter;
+
+    return state.projects.filter(function (project) {
+      if (status && project.status !== status) {
+        return false;
+      }
+
+      if (category && (project.kategori || '').trim() !== category) {
+        return false;
+      }
+
+      if (q) {
+        var nama = (project.nama || '').toLowerCase();
+        var deskripsi = (project.deskripsi || '').toLowerCase();
+        if (nama.indexOf(q) === -1 && deskripsi.indexOf(q) === -1) {
+          return false;
+        }
+      }
+
+      return true;
+    });
+  }
+
+  function renderProjects() {
+    if (state.isLoading) {
+      showState('loading');
+      return;
+    }
+
+    var filtered = getFilteredProjects();
+    el.projectGrid.textContent = '';
+
+    if (state.projects.length === 0) {
+      el.emptyStateTitle.textContent = 'Belum ada project.';
+      el.emptyStateDesc.textContent = 'Klik "+ Project" untuk menambahkan project pertama Anda.';
+      el.btnResetFilters.classList.add('is-hidden');
+      showState('empty');
+      return;
+    }
+
+    if (filtered.length === 0) {
+      el.emptyStateTitle.textContent = 'Tidak ada project yang cocok.';
+      el.emptyStateDesc.textContent = 'Ubah kata kunci pencarian atau filter status/kategori.';
+      el.btnResetFilters.classList.remove('is-hidden');
+      showState('empty');
+      return;
+    }
+
+    var fragment = document.createDocumentFragment();
+    filtered.forEach(function (project) {
+      fragment.appendChild(createProjectCard(project));
+    });
+
+    el.projectGrid.appendChild(fragment);
+    showState('grid');
+  }
+
+  function createProjectCard(project) {
+    var card = document.createElement('article');
+    card.className = 'project-card';
+
+    var top = document.createElement('div');
+    top.className = 'card-top';
+
+    var header = document.createElement('div');
+    header.className = 'card-header';
+
+    var title = document.createElement('h3');
+    title.className = 'card-title';
+    title.textContent = project.nama || 'Tanpa Nama';
+
+    var badge = document.createElement('span');
+    badge.className = 'status-badge ' + (STATUS_BADGE_CLASSES[project.status] || 'badge-arsip');
+    badge.textContent = project.status || 'Ide';
+
+    header.appendChild(title);
+    header.appendChild(badge);
+    top.appendChild(header);
+
+    var meta = document.createElement('div');
+    meta.className = 'card-meta';
+
+    if (project.kategori) {
+      var catTag = document.createElement('span');
+      catTag.className = 'category-tag';
+      catTag.textContent = project.kategori;
+      meta.appendChild(catTag);
+    }
+
+    var updatedSpan = document.createElement('span');
+    updatedSpan.textContent = 'Diubah: ' + formatDate(project.diubah || project.dibuat);
+    meta.appendChild(updatedSpan);
+    top.appendChild(meta);
+
+    var desc = document.createElement('p');
+    if (project.deskripsi) {
+      desc.className = 'card-desc';
+      desc.textContent = project.deskripsi;
+    } else {
+      desc.className = 'card-desc card-desc-empty';
+      desc.textContent = 'Tidak ada deskripsi.';
+    }
+    top.appendChild(desc);
+
+    card.appendChild(top);
+
+    var bottom = document.createElement('div');
+    bottom.className = 'card-bottom';
+
+    var links = [
+      { label: 'Web App', url: project.url_webapp },
+      { label: 'Script Editor', url: project.url_script },
+      { label: 'Spreadsheet', url: project.url_sheet }
+    ].filter(function (item) {
+      return isSafeHttpsUrl(item.url);
+    });
+
+    if (links.length > 0) {
+      var linksRow = document.createElement('div');
+      linksRow.className = 'card-links';
+
+      links.forEach(function (item) {
+        var anchor = document.createElement('a');
+        anchor.className = 'link-btn';
+        anchor.href = item.url.trim();
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        anchor.textContent = item.label;
+        linksRow.appendChild(anchor);
+      });
+
+      bottom.appendChild(linksRow);
+    }
+
+    var actions = document.createElement('div');
+    actions.className = 'card-actions';
+
+    var editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn btn-secondary btn-sm';
+    editBtn.textContent = 'Ubah';
+    editBtn.addEventListener('click', function () {
+      openProjectModal(project);
+    });
+
+    var deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'btn btn-ghost-danger btn-sm';
+    deleteBtn.textContent = 'Hapus';
+    deleteBtn.addEventListener('click', function () {
+      openDeleteModal(project);
+    });
+
+    actions.appendChild(editBtn);
+    actions.appendChild(deleteBtn);
+    bottom.appendChild(actions);
+
+    card.appendChild(bottom);
+    return card;
+  }
+
+  function showState(mode) {
+    el.loadingState.classList.toggle('is-hidden', mode !== 'loading');
+    el.errorState.classList.toggle('is-hidden', mode !== 'error');
+    el.emptyState.classList.toggle('is-hidden', mode !== 'empty');
+    el.projectGrid.classList.toggle('is-hidden', mode !== 'grid');
+  }
+
+  function resetFilters() {
+    state.searchQuery = '';
+    state.statusFilter = '';
+    state.categoryFilter = '';
+    el.searchInput.value = '';
+    el.statusFilter.value = '';
+    el.categoryFilter.value = '';
+    syncSummaryChips();
+    renderProjects();
+  }
+
+  function openProjectModal(project) {
+    hideFormError();
+
+    if (project) {
+      el.projectModalTitle.textContent = 'Ubah Project';
+      el.fieldId.value = project.id || '';
+      el.fieldNama.value = project.nama || '';
+      el.fieldKategori.value = project.kategori || '';
+      el.fieldStatus.value = ALLOWED_STATUSES.indexOf(project.status) !== -1 ? project.status : 'Ide';
+      el.fieldDeskripsi.value = project.deskripsi || '';
+      el.fieldUrlWebapp.value = project.url_webapp || '';
+      el.fieldUrlScript.value = project.url_script || '';
+      el.fieldUrlSheet.value = project.url_sheet || '';
+      el.fieldCatatan.value = project.catatan || '';
+    } else {
+      el.projectModalTitle.textContent = 'Tambah Project';
+      el.projectForm.reset();
+      el.fieldId.value = '';
+      el.fieldStatus.value = 'Ide';
+    }
+
+    el.projectModal.classList.remove('is-hidden');
+    el.fieldNama.focus();
+  }
+
+  function closeProjectModal() {
+    if (state.isSaving) {
+      return;
+    }
+    el.projectModal.classList.add('is-hidden');
+    hideFormError();
+  }
+
+  function handleFormSubmit(event) {
+    event.preventDefault();
+    if (state.isSaving) {
+      return;
+    }
+
+    var payload = {
+      id: el.fieldId.value.trim(),
+      nama: el.fieldNama.value.trim(),
+      kategori: el.fieldKategori.value.trim(),
+      status: el.fieldStatus.value.trim(),
+      deskripsi: el.fieldDeskripsi.value.trim(),
+      url_webapp: el.fieldUrlWebapp.value.trim(),
+      url_script: el.fieldUrlScript.value.trim(),
+      url_sheet: el.fieldUrlSheet.value.trim(),
+      catatan: el.fieldCatatan.value.trim()
+    };
+
+    var validationError = validateClientPayload(payload);
+    if (validationError) {
+      showFormError(validationError);
+      return;
+    }
+
+    hideFormError();
+    setSavingState(true);
+    var isEdit = Boolean(payload.id);
+
+    google.script.run
+      .withSuccessHandler(function (savedProject) {
+        setSavingState(false);
+        upsertLocalProject(savedProject);
+        closeProjectModal();
+        refreshDerivedUI();
+        showToast(isEdit ? 'Project berhasil diperbarui.' : 'Project berhasil ditambahkan.', 'success');
+      })
+      .withFailureHandler(function (err) {
+        setSavingState(false);
+        showFormError(extractErrorMessage(err, 'Gagal menyimpan project.'));
+      })
+      .saveProject(payload);
+  }
+
+  function validateClientPayload(data) {
+    if (!data.nama) {
+      return 'Nama project wajib diisi.';
+    }
+
+    if (ALLOWED_STATUSES.indexOf(data.status) === -1) {
+      return 'Status tidak valid. Pilih Ide, Dikerjakan, Aktif, atau Arsip.';
+    }
+
+    var urlFields = [
+      { value: data.url_webapp, label: 'URL Web App' },
+      { value: data.url_script, label: 'URL Script Editor' },
+      { value: data.url_sheet, label: 'URL Spreadsheet' }
+    ];
+
+    for (var i = 0; i < urlFields.length; i++) {
+      var item = urlFields[i];
+      if (item.value && !isSafeHttpsUrl(item.value)) {
+        return item.label + ' harus diawali https:// tanpa spasi.';
+      }
+    }
+
+    return '';
+  }
+
+  function upsertLocalProject(savedProject) {
+    if (!savedProject || !savedProject.id) {
+      return;
+    }
+
+    var index = -1;
+    for (var i = 0; i < state.projects.length; i++) {
+      if (state.projects[i].id === savedProject.id) {
+        index = i;
+        break;
+      }
+    }
+
+    if (index !== -1) {
+      state.projects[index] = savedProject;
+    } else {
+      state.projects.unshift(savedProject);
+    }
+
+    sortProjectsDescending();
+  }
+
+  function setSavingState(saving) {
+    state.isSaving = saving;
+    el.btnSaveProject.disabled = saving;
+    el.btnCancelProjectModal.disabled = saving;
+    el.btnCloseProjectModal.disabled = saving;
+    el.btnSaveProject.textContent = saving ? 'Menyimpan...' : 'Simpan';
+  }
+
+  function showFormError(message) {
+    el.formErrorBanner.textContent = message;
+    el.formErrorBanner.classList.remove('is-hidden');
+  }
+
+  function hideFormError() {
+    el.formErrorBanner.textContent = '';
+    el.formErrorBanner.classList.add('is-hidden');
+  }
+
+  function openDeleteModal(project) {
+    state.pendingDeleteId = project.id;
+    el.deleteProjectName.textContent = project.nama || 'Project ini';
+    el.deleteModal.classList.remove('is-hidden');
+    el.btnConfirmDelete.focus();
+  }
+
+  function closeDeleteModal() {
+    if (state.isDeleting) {
+      return;
+    }
+    state.pendingDeleteId = null;
+    el.deleteModal.classList.add('is-hidden');
+  }
+
+  function handleConfirmDelete() {
+    if (state.isDeleting || !state.pendingDeleteId) {
+      return;
+    }
+
+    var targetId = state.pendingDeleteId;
+    setDeletingState(true);
+
+    google.script.run
+      .withSuccessHandler(function () {
+        setDeletingState(false);
+        state.projects = state.projects.filter(function (item) {
+          return item.id !== targetId;
+        });
+        closeDeleteModal();
+        refreshDerivedUI();
+        showToast('Project berhasil dihapus.', 'success');
+      })
+      .withFailureHandler(function (err) {
+        setDeletingState(false);
+        closeDeleteModal();
+        showToast(extractErrorMessage(err, 'Gagal menghapus project.'), 'error');
+      })
+      .deleteProject(targetId);
+  }
+
+  function setDeletingState(deleting) {
+    state.isDeleting = deleting;
+    el.btnConfirmDelete.disabled = deleting;
+    el.btnCancelDelete.disabled = deleting;
+    el.btnCloseDeleteModal.disabled = deleting;
+    el.btnConfirmDelete.textContent = deleting ? 'Menghapus...' : 'Hapus';
+  }
+
+  function showToast(message, type) {
+    var toast = document.createElement('div');
+    toast.className = 'toast' + (type === 'success' ? ' toast-success' : type === 'error' ? ' toast-error' : '');
+    toast.textContent = message;
+    el.toastContainer.appendChild(toast);
+
+    window.setTimeout(function () {
+      if (toast.parentNode) {
+        toast.parentNode.removeChild(toast);
+      }
+    }, 3200);
+  }
+
+  function isSafeHttpsUrl(value) {
+    if (typeof value !== 'string') {
+      return false;
+    }
+    var trimmed = value.trim();
+    return trimmed.indexOf('https://') === 0 && trimmed.length > 8 && !/\s/.test(trimmed);
+  }
+
+  function formatDate(isoString) {
+    if (!isoString) {
+      return '-';
+    }
+    var date = new Date(isoString);
+    if (isNaN(date.getTime())) {
+      return '-';
+    }
+    return date.toLocaleDateString('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  }
+
+  function extractErrorMessage(err, fallback) {
+    if (err && typeof err.message === 'string' && err.message.trim()) {
+      return err.message.replace(/^Error:\s*/i, '').trim();
+    }
+    if (typeof err === 'string' && err.trim()) {
+      return err.trim();
+    }
+    return fallback;
+  }
+
+  /**
+   * Helper escape HTML apabila diperlukan untuk rendering string aman.
+   * Seluruh DOM utama di atas menggunakan textContent untuk mencegah XSS.
+   */
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
