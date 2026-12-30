@@ -16,8 +16,10 @@
     statusFilter: '',
     categoryFilter: '',
     isLoading: true,
+    isVerifyingPassword: false,
     isSaving: false,
     isDeleting: false,
+    verifiedAddPassword: '',
     pendingDeleteId: null
   };
 
@@ -61,6 +63,14 @@
     fieldCatatan: document.getElementById('fieldCatatan'),
     btnSaveProject: document.getElementById('btnSaveProject'),
 
+    passwordModal: document.getElementById('passwordModal'),
+    passwordForm: document.getElementById('passwordForm'),
+    passwordErrorBanner: document.getElementById('passwordErrorBanner'),
+    fieldAdminPassword: document.getElementById('fieldAdminPassword'),
+    btnClosePasswordModal: document.getElementById('btnClosePasswordModal'),
+    btnCancelPasswordModal: document.getElementById('btnCancelPasswordModal'),
+    btnVerifyPassword: document.getElementById('btnVerifyPassword'),
+
     deleteModal: document.getElementById('deleteModal'),
     deleteProjectName: document.getElementById('deleteProjectName'),
     btnCloseDeleteModal: document.getElementById('btnCloseDeleteModal'),
@@ -76,8 +86,15 @@
   }
 
   function bindEvents() {
-    el.btnAddProject.addEventListener('click', function () {
-      openProjectModal(null);
+    el.btnAddProject.addEventListener('click', openPasswordModal);
+
+    el.passwordForm.addEventListener('submit', handlePasswordSubmit);
+    el.btnClosePasswordModal.addEventListener('click', closePasswordModal);
+    el.btnCancelPasswordModal.addEventListener('click', closePasswordModal);
+    el.passwordModal.addEventListener('click', function (event) {
+      if (event.target === el.passwordModal) {
+        closePasswordModal();
+      }
     });
 
     el.btnRetryLoad.addEventListener('click', loadProjects);
@@ -133,7 +150,9 @@
 
     document.addEventListener('keydown', function (event) {
       if (event.key === 'Escape') {
-        if (!el.projectModal.classList.contains('is-hidden')) {
+        if (!el.passwordModal.classList.contains('is-hidden')) {
+          closePasswordModal();
+        } else if (!el.projectModal.classList.contains('is-hidden')) {
           closeProjectModal();
         } else if (!el.deleteModal.classList.contains('is-hidden')) {
           closeDeleteModal();
@@ -463,6 +482,74 @@
     renderProjects();
   }
 
+  function openPasswordModal() {
+    state.verifiedAddPassword = '';
+    el.passwordForm.reset();
+    hidePasswordError();
+    el.passwordModal.classList.remove('is-hidden');
+    el.fieldAdminPassword.focus();
+  }
+
+  function closePasswordModal() {
+    if (state.isVerifyingPassword) {
+      return;
+    }
+    el.passwordModal.classList.add('is-hidden');
+    el.passwordForm.reset();
+    hidePasswordError();
+  }
+
+  function handlePasswordSubmit(event) {
+    event.preventDefault();
+    if (state.isVerifyingPassword) {
+      return;
+    }
+
+    var password = el.fieldAdminPassword.value.trim();
+    if (!password) {
+      showPasswordError('Password wajib diisi.');
+      el.fieldAdminPassword.focus();
+      return;
+    }
+
+    hidePasswordError();
+    setVerifyingState(true);
+
+    google.script.run
+      .withSuccessHandler(function () {
+        setVerifyingState(false);
+        state.verifiedAddPassword = password;
+        el.passwordModal.classList.add('is-hidden');
+        el.passwordForm.reset();
+        openProjectModal(null);
+      })
+      .withFailureHandler(function (err) {
+        setVerifyingState(false);
+        showPasswordError(extractErrorMessage(err, 'Password salah.'));
+        el.fieldAdminPassword.focus();
+        el.fieldAdminPassword.select();
+      })
+      .verifyAdminPassword(password);
+  }
+
+  function setVerifyingState(verifying) {
+    state.isVerifyingPassword = verifying;
+    el.btnVerifyPassword.disabled = verifying;
+    el.btnCancelPasswordModal.disabled = verifying;
+    el.btnClosePasswordModal.disabled = verifying;
+    el.btnVerifyPassword.textContent = verifying ? 'Memeriksa...' : 'Lanjut';
+  }
+
+  function showPasswordError(message) {
+    el.passwordErrorBanner.textContent = message;
+    el.passwordErrorBanner.classList.remove('is-hidden');
+  }
+
+  function hidePasswordError() {
+    el.passwordErrorBanner.textContent = '';
+    el.passwordErrorBanner.classList.add('is-hidden');
+  }
+
   function openProjectModal(project) {
     hideFormError();
 
@@ -492,6 +579,7 @@
     if (state.isSaving) {
       return;
     }
+    state.verifiedAddPassword = '';
     el.projectModal.classList.add('is-hidden');
     hideFormError();
   }
@@ -536,7 +624,7 @@
         setSavingState(false);
         showFormError(extractErrorMessage(err, 'Gagal menyimpan project.'));
       })
-      .saveProject(payload);
+      .saveProject(payload, isEdit ? '' : state.verifiedAddPassword);
   }
 
   function validateClientPayload(data) {

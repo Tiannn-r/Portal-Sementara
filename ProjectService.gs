@@ -45,12 +45,30 @@ function getProjects() {
 }
 
 /**
+ * Memverifikasi password sebelum mengizinkan penambahan project baru.
+ * @param {string} password
+ * @return {boolean}
+ */
+function verifyAdminPassword(password) {
+  var input = toTrimmedString_(password);
+  var expected = getConfiguredAdminPassword_();
+  if (!input || input !== expected) {
+    throw new Error('Password salah.');
+  }
+  return true;
+}
+
+/**
  * Menyimpan project baru atau memperbarui project yang sudah ada.
  * @param {Object} data
+ * @param {string=} password Wajib untuk penambahan project baru
  * @return {Object} Project tersimpan dengan timestamp ISO 8601
  */
-function saveProject(data) {
+function saveProject(data, password) {
   var cleanData = validate(data);
+  if (!cleanData.id) {
+    verifyAdminPassword(password);
+  }
 
   var lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);

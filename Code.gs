@@ -4,6 +4,8 @@
 
 var SHEET_NAME = 'Projects';
 var PROP_SPREADSHEET_ID = 'PORTAL_SPREADSHEET_ID';
+var PROP_ADMIN_PASSWORD = 'PORTAL_ADMIN_PASSWORD';
+var DEFAULT_ADMIN_PASSWORD = 'admin123';
 var PROJECT_HEADERS = [
   'id',
   'nama',
@@ -78,7 +80,38 @@ function setup() {
     sheet.setFrozenRows(1);
   }
 
+  getConfiguredAdminPassword_();
+
   return sheet;
+}
+
+/**
+ * Mengatur atau mengganti password untuk menambah project baru.
+ * Jalankan dari editor Apps Script atau ubah properti PORTAL_ADMIN_PASSWORD di Script Properties.
+ * @param {string} newPassword
+ * @return {boolean}
+ */
+function setAdminPassword(newPassword) {
+  var pwd = String(newPassword || '').trim();
+  if (!pwd) {
+    throw new Error('Password baru tidak boleh kosong.');
+  }
+  PropertiesService.getScriptProperties().setProperty(PROP_ADMIN_PASSWORD, pwd);
+  return true;
+}
+
+/**
+ * Mengambil password admin tersimpan, menginisialisasi default jika belum ada.
+ * @return {string}
+ */
+function getConfiguredAdminPassword_() {
+  var props = PropertiesService.getScriptProperties();
+  var saved = props.getProperty(PROP_ADMIN_PASSWORD);
+  if (!saved) {
+    props.setProperty(PROP_ADMIN_PASSWORD, DEFAULT_ADMIN_PASSWORD);
+    return DEFAULT_ADMIN_PASSWORD;
+  }
+  return saved;
 }
 
 /**
