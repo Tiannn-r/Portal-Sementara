@@ -11,15 +11,7 @@ var LOCK_TIMEOUT_MS = 10000;
  * @return {Array<Object>}
  */
 function getProjects() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss) {
-    throw new Error('Spreadsheet aktif tidak ditemukan.');
-  }
-
-  var sheet = ss.getSheetByName(SHEET_NAME);
-  if (!sheet) {
-    sheet = setup();
-  }
+  var sheet = getOrInitProjectsSheet_();
 
   var lastRow = sheet.getLastRow();
   if (lastRow <= 1) {
@@ -241,7 +233,7 @@ function validateOptionalHttpsUrl_(rawUrl, label) {
 function getOrInitProjectsSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (!ss) {
-    throw new Error('Spreadsheet aktif tidak ditemukan.');
+    return setup();
   }
   var sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) {

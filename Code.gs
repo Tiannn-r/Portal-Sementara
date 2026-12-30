@@ -3,6 +3,7 @@
  */
 
 var SHEET_NAME = 'Projects';
+var PROP_SPREADSHEET_ID = 'PORTAL_SPREADSHEET_ID';
 var PROJECT_HEADERS = [
   'id',
   'nama',
@@ -18,14 +19,42 @@ var PROJECT_HEADERS = [
 ];
 
 /**
+ * Mengambil Spreadsheet aktif (jika terikat ke Google Sheet) atau
+ * fallback ke Spreadsheet tersimpan di ScriptProperties untuk project standalone.
+ * @param {boolean} createIfMissing
+ * @return {GoogleAppsScript.Spreadsheet.Spreadsheet}
+ */
+function getSpreadsheet_(createIfMissing) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss) {
+    return ss;
+  }
+
+  var props = PropertiesService.getScriptProperties();
+  var savedId = props.getProperty(PROP_SPREADSHEET_ID);
+  if (savedId) {
+    try {
+      return SpreadsheetApp.openById(savedId);
+    } catch (e) {
+      // Spreadsheet lama tidak dapat diakses; lanjutkan ke pembuatan baru jika diizinkan.
+    }
+  }
+
+  if (createIfMissing) {
+    var created = SpreadsheetApp.create('Portal Project Apps Script - Database');
+    props.setProperty(PROP_SPREADSHEET_ID, created.getId());
+    return created;
+  }
+
+  throw new Error('Spreadsheet aktif tidak ditemukan. Jalankan fungsi setup() di editor Apps Script atau buat script dari Google Sheet (Extensions > Apps Script).');
+}
+
+/**
  * Menyiapkan sheet "Projects" beserta header secara idempoten.
  * Dapat dijalankan manual dari editor Apps Script sebelum deploy.
  */
 function setup() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss) {
-    throw new Error('Spreadsheet aktif tidak ditemukan. Pastikan script terikat ke Google Sheet.');
-  }
+  var ss = getSpreadsheet_(true);
 
   var sheet = ss.getSheetByName(SHEET_NAME);
   if (!sheet) {
