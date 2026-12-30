@@ -13,8 +13,6 @@
   var state = {
     projects: [],
     searchQuery: '',
-    statusFilter: '',
-    categoryFilter: '',
     isLoading: true,
     isVerifyingPassword: false,
     isSaving: false,
@@ -28,16 +26,7 @@
   function cacheElements() {
     el = {
       btnAddProject: document.getElementById('btnAddProject'),
-      summaryChips: document.querySelectorAll('.summary-chip'),
-      countTotal: document.getElementById('countTotal'),
-      countIde: document.getElementById('countIde'),
-      countDikerjakan: document.getElementById('countDikerjakan'),
-      countAktif: document.getElementById('countAktif'),
-      countArsip: document.getElementById('countArsip'),
-
       searchInput: document.getElementById('searchInput'),
-      statusFilter: document.getElementById('statusFilter'),
-      categoryFilter: document.getElementById('categoryFilter'),
 
       loadingState: document.getElementById('loadingState'),
       errorState: document.getElementById('errorState'),
@@ -114,31 +103,6 @@
       renderProjects();
     });
 
-    el.statusFilter.addEventListener('change', function (event) {
-      state.statusFilter = event.target.value;
-      syncSummaryChips();
-      renderProjects();
-    });
-
-    el.categoryFilter.addEventListener('change', function (event) {
-      state.categoryFilter = event.target.value;
-      renderProjects();
-    });
-
-    Array.prototype.forEach.call(el.summaryChips, function (chip) {
-      chip.addEventListener('click', function () {
-        var clickedStatus = chip.getAttribute('data-status') || '';
-        if (clickedStatus === '') {
-          state.statusFilter = '';
-        } else {
-          state.statusFilter = state.statusFilter === clickedStatus ? '' : clickedStatus;
-        }
-        el.statusFilter.value = state.statusFilter;
-        syncSummaryChips();
-        renderProjects();
-      });
-    });
-
     el.projectForm.addEventListener('submit', handleFormSubmit);
     el.btnCloseProjectModal.addEventListener('click', closeProjectModal);
     el.btnCancelProjectModal.addEventListener('click', closeProjectModal);
@@ -190,9 +154,7 @@
   }
 
   function refreshDerivedUI() {
-    updateSummaryCounts();
-    syncSummaryChips();
-    updateCategoryControls();
+    updateCategorySuggestions();
     renderProjects();
   }
 
@@ -206,40 +168,7 @@
     });
   }
 
-  function updateSummaryCounts() {
-    var counts = {
-      Total: state.projects.length,
-      Ide: 0,
-      Dikerjakan: 0,
-      Aktif: 0,
-      Arsip: 0
-    };
-
-    state.projects.forEach(function (project) {
-      if (Object.prototype.hasOwnProperty.call(counts, project.status)) {
-        counts[project.status] += 1;
-      }
-    });
-
-    el.countTotal.textContent = String(counts.Total);
-    el.countIde.textContent = String(counts.Ide);
-    el.countDikerjakan.textContent = String(counts.Dikerjakan);
-    el.countAktif.textContent = String(counts.Aktif);
-    el.countArsip.textContent = String(counts.Arsip);
-  }
-
-  function syncSummaryChips() {
-    Array.prototype.forEach.call(el.summaryChips, function (chip) {
-      var chipStatus = chip.getAttribute('data-status') || '';
-      if (chipStatus === state.statusFilter) {
-        chip.classList.add('is-active');
-      } else {
-        chip.classList.remove('is-active');
-      }
-    });
-  }
-
-  function updateCategoryControls() {
+  function updateCategorySuggestions() {
     var categoryMap = {};
     state.projects.forEach(function (project) {
       var cat = typeof project.kategori === 'string' ? project.kategori.trim() : '';
@@ -252,58 +181,25 @@
       return a.localeCompare(b, 'id');
     });
 
-    var previousSelection = state.categoryFilter;
-    el.categoryFilter.textContent = '';
-
-    var defaultOption = document.createElement('option');
-    defaultOption.value = '';
-    defaultOption.textContent = 'Semua Kategori';
-    el.categoryFilter.appendChild(defaultOption);
-
     el.kategoriSuggestions.textContent = '';
 
     categories.forEach(function (cat) {
-      var filterOpt = document.createElement('option');
-      filterOpt.value = cat;
-      filterOpt.textContent = cat;
-      el.categoryFilter.appendChild(filterOpt);
-
       var dataOpt = document.createElement('option');
       dataOpt.value = cat;
       el.kategoriSuggestions.appendChild(dataOpt);
     });
-
-    if (previousSelection && Object.prototype.hasOwnProperty.call(categoryMap, previousSelection)) {
-      el.categoryFilter.value = previousSelection;
-    } else {
-      state.categoryFilter = '';
-      el.categoryFilter.value = '';
-    }
   }
 
   function getFilteredProjects() {
     var q = state.searchQuery.trim().toLowerCase();
-    var status = state.statusFilter;
-    var category = state.categoryFilter;
+    if (!q) {
+      return state.projects;
+    }
 
     return state.projects.filter(function (project) {
-      if (status && project.status !== status) {
-        return false;
-      }
-
-      if (category && (project.kategori || '').trim() !== category) {
-        return false;
-      }
-
-      if (q) {
-        var nama = (project.nama || '').toLowerCase();
-        var deskripsi = (project.deskripsi || '').toLowerCase();
-        if (nama.indexOf(q) === -1 && deskripsi.indexOf(q) === -1) {
-          return false;
-        }
-      }
-
-      return true;
+      var nama = (project.nama || '').toLowerCase();
+      var deskripsi = (project.deskripsi || '').toLowerCase();
+      return nama.indexOf(q) !== -1 || deskripsi.indexOf(q) !== -1;
     });
   }
 
@@ -482,12 +378,7 @@
 
   function resetFilters() {
     state.searchQuery = '';
-    state.statusFilter = '';
-    state.categoryFilter = '';
     el.searchInput.value = '';
-    el.statusFilter.value = '';
-    el.categoryFilter.value = '';
-    syncSummaryChips();
     renderProjects();
   }
 

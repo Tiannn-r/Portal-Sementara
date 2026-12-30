@@ -36,39 +36,6 @@
       </div>
     </header>
 
-    <section class="filter-bar" aria-label="Ringkasan dan filter">
-      <div class="summary-bar" role="group" aria-label="Filter status">
-        <button type="button" class="summary-chip is-active" data-status="">
-          Semua (<span id="countTotal">0</span>)
-        </button>
-        <button type="button" class="summary-chip" data-status="Ide">
-          Ide (<span id="countIde">0</span>)
-        </button>
-        <button type="button" class="summary-chip" data-status="Dikerjakan">
-          Dikerjakan (<span id="countDikerjakan">0</span>)
-        </button>
-        <button type="button" class="summary-chip" data-status="Aktif">
-          Aktif (<span id="countAktif">0</span>)
-        </button>
-        <button type="button" class="summary-chip" data-status="Arsip">
-          Arsip (<span id="countArsip">0</span>)
-        </button>
-      </div>
-
-      <div class="filter-group">
-        <select id="statusFilter" class="select" aria-label="Filter status">
-          <option value="">Semua Status</option>
-          <option value="Ide">Ide</option>
-          <option value="Dikerjakan">Dikerjakan</option>
-          <option value="Aktif">Aktif</option>
-          <option value="Arsip">Arsip</option>
-        </select>
-        <select id="categoryFilter" class="select" aria-label="Filter kategori">
-          <option value="">Semua Kategori</option>
-        </select>
-      </div>
-    </section>
-
     <main id="mainContent">
       <div id="loadingState" class="state-box" role="status" aria-live="polite">
         <div class="spinner" aria-hidden="true"></div>
@@ -82,7 +49,7 @@
 
       <div id="emptyState" class="state-box is-hidden">
         <p class="state-title" id="emptyStateTitle">Belum ada project.</p>
-        <button type="button" id="btnResetFilters" class="btn btn-secondary is-hidden">Reset Filter</button>
+        <button type="button" id="btnResetFilters" class="btn btn-secondary is-hidden">Reset</button>
       </div>
 
       <div id="projectGrid" class="project-grid is-hidden" aria-live="polite"></div>

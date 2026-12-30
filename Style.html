@@ -73,7 +73,9 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  margin-bottom: 20px;
+  padding-bottom: 20px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .topbar-brand {
@@ -220,57 +222,6 @@ body {
   color: var(--text-primary);
 }
 
-/* Filter & Summary Bar */
-.filter-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 18px;
-  margin-bottom: 24px;
-  border-bottom: 1px solid var(--border-color);
-}
-
-.summary-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.summary-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background-color: var(--bg-surface);
-  color: var(--text-secondary);
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
-}
-
-.summary-chip:hover {
-  border-color: var(--border-strong);
-  color: var(--text-primary);
-}
-
-.summary-chip.is-active {
-  border-color: var(--primary);
-  background-color: var(--primary);
-  color: #ffffff;
-}
-
-.filter-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
 .input,
 .select,
 .textarea {
@@ -303,14 +254,6 @@ body {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 2px rgba(200, 30, 30, 0.14);
-}
-
-.filter-group .select {
-  width: auto;
-  min-width: 146px;
-  height: 34px;
-  border-radius: 999px;
-  padding: 0 12px;
 }
 
 /* Project Grid & Cards */
@@ -676,11 +619,6 @@ body {
     width: auto;
     min-width: 0;
   }
-
-  .filter-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
 }
 
 @media (max-width: 640px) {
@@ -690,18 +628,6 @@ body {
 
   .app-title {
     font-size: 20px;
-  }
-
-  .filter-group {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
-
-  .filter-group .select {
-    width: 100%;
-    min-width: 0;
   }
 
   .project-grid {
