@@ -23,64 +23,73 @@
     pendingDeleteId: null
   };
 
-  var el = {
-    btnAddProject: document.getElementById('btnAddProject'),
-    summaryChips: document.querySelectorAll('.summary-chip'),
-    countTotal: document.getElementById('countTotal'),
-    countIde: document.getElementById('countIde'),
-    countDikerjakan: document.getElementById('countDikerjakan'),
-    countAktif: document.getElementById('countAktif'),
-    countArsip: document.getElementById('countArsip'),
+  var el = {};
 
-    searchInput: document.getElementById('searchInput'),
-    statusFilter: document.getElementById('statusFilter'),
-    categoryFilter: document.getElementById('categoryFilter'),
+  function cacheElements() {
+    el = {
+      btnAddProject: document.getElementById('btnAddProject'),
+      summaryChips: document.querySelectorAll('.summary-chip'),
+      countTotal: document.getElementById('countTotal'),
+      countIde: document.getElementById('countIde'),
+      countDikerjakan: document.getElementById('countDikerjakan'),
+      countAktif: document.getElementById('countAktif'),
+      countArsip: document.getElementById('countArsip'),
 
-    loadingState: document.getElementById('loadingState'),
-    errorState: document.getElementById('errorState'),
-    errorStateMessage: document.getElementById('errorStateMessage'),
-    btnRetryLoad: document.getElementById('btnRetryLoad'),
-    emptyState: document.getElementById('emptyState'),
-    emptyStateTitle: document.getElementById('emptyStateTitle'),
-    btnResetFilters: document.getElementById('btnResetFilters'),
-    projectGrid: document.getElementById('projectGrid'),
+      searchInput: document.getElementById('searchInput'),
+      statusFilter: document.getElementById('statusFilter'),
+      categoryFilter: document.getElementById('categoryFilter'),
 
-    projectModal: document.getElementById('projectModal'),
-    projectModalTitle: document.getElementById('projectModalTitle'),
-    btnCloseProjectModal: document.getElementById('btnCloseProjectModal'),
-    btnCancelProjectModal: document.getElementById('btnCancelProjectModal'),
-    projectForm: document.getElementById('projectForm'),
-    formErrorBanner: document.getElementById('formErrorBanner'),
-    fieldId: document.getElementById('fieldId'),
-    fieldNama: document.getElementById('fieldNama'),
-    fieldKategori: document.getElementById('fieldKategori'),
-    kategoriSuggestions: document.getElementById('kategoriSuggestions'),
-    fieldStatus: document.getElementById('fieldStatus'),
-    fieldDeskripsi: document.getElementById('fieldDeskripsi'),
-    fieldUrlWebapp: document.getElementById('fieldUrlWebapp'),
-    fieldUrlScript: document.getElementById('fieldUrlScript'),
-    fieldUrlSheet: document.getElementById('fieldUrlSheet'),
-    fieldCatatan: document.getElementById('fieldCatatan'),
-    btnSaveProject: document.getElementById('btnSaveProject'),
+      loadingState: document.getElementById('loadingState'),
+      errorState: document.getElementById('errorState'),
+      errorStateMessage: document.getElementById('errorStateMessage'),
+      btnRetryLoad: document.getElementById('btnRetryLoad'),
+      emptyState: document.getElementById('emptyState'),
+      emptyStateTitle: document.getElementById('emptyStateTitle'),
+      btnResetFilters: document.getElementById('btnResetFilters'),
+      projectGrid: document.getElementById('projectGrid'),
 
-    passwordModal: document.getElementById('passwordModal'),
-    passwordForm: document.getElementById('passwordForm'),
-    passwordErrorBanner: document.getElementById('passwordErrorBanner'),
-    fieldAdminPassword: document.getElementById('fieldAdminPassword'),
-    btnClosePasswordModal: document.getElementById('btnClosePasswordModal'),
-    btnCancelPasswordModal: document.getElementById('btnCancelPasswordModal'),
-    btnVerifyPassword: document.getElementById('btnVerifyPassword'),
+      projectModal: document.getElementById('projectModal'),
+      projectModalTitle: document.getElementById('projectModalTitle'),
+      btnCloseProjectModal: document.getElementById('btnCloseProjectModal'),
+      btnCancelProjectModal: document.getElementById('btnCancelProjectModal'),
+      projectForm: document.getElementById('projectForm'),
+      formErrorBanner: document.getElementById('formErrorBanner'),
+      fieldId: document.getElementById('fieldId'),
+      fieldNama: document.getElementById('fieldNama'),
+      fieldKategori: document.getElementById('fieldKategori'),
+      kategoriSuggestions: document.getElementById('kategoriSuggestions'),
+      fieldStatus: document.getElementById('fieldStatus'),
+      fieldDeskripsi: document.getElementById('fieldDeskripsi'),
+      fieldUrlWebapp: document.getElementById('fieldUrlWebapp'),
+      fieldUrlScript: document.getElementById('fieldUrlScript'),
+      fieldUrlSheet: document.getElementById('fieldUrlSheet'),
+      fieldCatatan: document.getElementById('fieldCatatan'),
+      btnSaveProject: document.getElementById('btnSaveProject'),
 
-    deleteModal: document.getElementById('deleteModal'),
-    deleteProjectName: document.getElementById('deleteProjectName'),
-    btnCloseDeleteModal: document.getElementById('btnCloseDeleteModal'),
-    btnCancelDelete: document.getElementById('btnCancelDelete'),
-    btnConfirmDelete: document.getElementById('btnConfirmDelete'),
+      passwordModal: document.getElementById('passwordModal'),
+      passwordForm: document.getElementById('passwordForm'),
+      passwordErrorBanner: document.getElementById('passwordErrorBanner'),
+      fieldAdminPassword: document.getElementById('fieldAdminPassword'),
+      btnClosePasswordModal: document.getElementById('btnClosePasswordModal'),
+      btnCancelPasswordModal: document.getElementById('btnCancelPasswordModal'),
+      btnVerifyPassword: document.getElementById('btnVerifyPassword'),
 
-    toastContainer: document.getElementById('toastContainer')
-  };
+      deleteModal: document.getElementById('deleteModal'),
+      deleteProjectName: document.getElementById('deleteProjectName'),
+      btnCloseDeleteModal: document.getElementById('btnCloseDeleteModal'),
+      btnCancelDelete: document.getElementById('btnCancelDelete'),
+      btnConfirmDelete: document.getElementById('btnConfirmDelete'),
+
+      toastContainer: document.getElementById('toastContainer')
+    };
+  }
 
   function init() {
+    cacheElements();
+    if (!el.btnAddProject || !el.passwordForm) {
+      console.error('Elemen HTML Portal tidak ditemukan. Pastikan isi file Index.html di Apps Script sudah sesuai.');
+      return;
+    }
     bindEvents();
     loadProjects();
   }
