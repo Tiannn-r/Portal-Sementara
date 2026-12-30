@@ -30,7 +30,7 @@ function getProjects() {
       continue;
     }
 
-    projects.push(rowToProjectObject_(row));
+    projects.push(toPublicProjectObject_(rowToProjectObject_(row)));
   }
 
   projects.sort(function (a, b) {
@@ -59,16 +59,65 @@ function verifyAdminPassword(password) {
 }
 
 /**
- * Menyimpan project baru atau memperbarui project yang sudah ada.
+ * Mengambil detail lengkap satu project (termasuk url_sheet & url_script) setelah verifikasi password.
+ * @param {string} id
+ * @param {string} password
+ * @return {Object}
+ */
+function getProjectDetail(id, password) {
+  verifyAdminPassword(password);
+
+  var targetId = toTrimmedString_(id);
+  if (!targetId) {
+    throw new Error('ID project tidak valid.');
+  }
+
+  var sheet = getOrInitProjectsSheet_();
+  var rowInfo = findRowById_(sheet, targetId);
+  if (!rowInfo) {
+    throw new Error('Project dengan ID "' + targetId + '" tidak ditemukan.');
+  }
+
+  return rowToProjectObject_(rowInfo.values);
+}
+
+/**
+ * Mengambil URL Spreadsheet project setelah verifikasi password.
+ * @param {string} id
+ * @param {string} password
+ * @return {string}
+ */
+function getProjectSheetUrl(id, password) {
+  verifyAdminPassword(password);
+
+  var targetId = toTrimmedString_(id);
+  if (!targetId) {
+    throw new Error('ID project tidak valid.');
+  }
+
+  var sheet = getOrInitProjectsSheet_();
+  var rowInfo = findRowById_(sheet, targetId);
+  if (!rowInfo) {
+    throw new Error('Project dengan ID "' + targetId + '" tidak ditemukan.');
+  }
+
+  var urlSheet = validateOptionalHttpsUrl_(rowInfo.values[7], 'URL Spreadsheet');
+  if (!urlSheet) {
+    throw new Error('URL Spreadsheet belum diisi.');
+  }
+
+  return urlSheet;
+}
+
+/**
+ * Menyimpan project baru atau memperbarui project yang sudah ada (wajib password).
  * @param {Object} data
- * @param {string=} password Wajib untuk penambahan project baru
- * @return {Object} Project tersimpan dengan timestamp ISO 8601
+ * @param {string} password
+ * @return {Object} Project publik tersimpan dengan timestamp ISO 8601
  */
 function saveProject(data, password) {
   var cleanData = validate(data);
-  if (!cleanData.id) {
-    verifyAdminPassword(password);
-  }
+  verifyAdminPassword(password);
 
   var lock = LockService.getScriptLock();
   lock.waitLock(LOCK_TIMEOUT_MS);
@@ -96,7 +145,7 @@ function saveProject(data, password) {
 
       sheet.appendRow(newRow);
 
-      return {
+      return toPublicProjectObject_({
         id: newId,
         nama: cleanData.nama,
         deskripsi: cleanData.deskripsi,
@@ -108,7 +157,7 @@ function saveProject(data, password) {
         catatan: cleanData.catatan,
         dibuat: nowIso,
         diubah: nowIso
-      };
+      });
     }
 
     var rowInfo = findRowById_(sheet, cleanData.id);
@@ -138,7 +187,7 @@ function saveProject(data, password) {
 
     sheet.getRange(rowInfo.rowNumber, 1, 1, PROJECT_HEADERS.length).setValues([updatedRow]);
 
-    return {
+    return toPublicProjectObject_({
       id: cleanData.id,
       nama: cleanData.nama,
       deskripsi: cleanData.deskripsi,
@@ -150,7 +199,7 @@ function saveProject(data, password) {
       catatan: cleanData.catatan,
       dibuat: dibuatIso,
       diubah: nowIso
-    };
+    });
   } finally {
     if (lock.hasLock()) {
       lock.releaseLock();
@@ -159,11 +208,14 @@ function saveProject(data, password) {
 }
 
 /**
- * Menghapus project berdasarkan ID.
+ * Menghapus project berdasarkan ID (wajib password).
  * @param {string} id
+ * @param {string} password
  * @return {boolean}
  */
-function deleteProject(id) {
+function deleteProject(id, password) {
+  verifyAdminPassword(password);
+
   var targetId = toTrimmedString_(id);
   if (!targetId) {
     throw new Error('ID project tidak valid.');
@@ -283,6 +335,35 @@ function findRowById_(sheet, targetId) {
   }
 
   return null;
+}
+
+/**
+ * Mengonversi objek project penuh menjadi objek publik (menyembunyikan url_sheet & url_script).
+ * @param {Object} project
+ * @return {Object}
+ */
+function toPublicProjectObject_(project) {
+  var hasSheet = Boolean(
+    project.url_sheet &&
+    project.url_sheet.indexOf('https://') === 0 &&
+    project.url_sheet.length > 8 &&
+    !/\s/.test(project.url_sheet)
+  );
+
+  return {
+    id: project.id,
+    nama: project.nama,
+    deskripsi: project.deskripsi,
+    kategori: project.kategori,
+    status: project.status,
+    url_webapp: project.url_webapp,
+    url_script: '',
+    url_sheet: '',
+    has_sheet: hasSheet,
+    catatan: project.catatan,
+    dibuat: project.dibuat,
+    diubah: project.diubah
+  };
 }
 
 /**

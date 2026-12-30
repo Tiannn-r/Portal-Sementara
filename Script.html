@@ -17,7 +17,8 @@
     isVerifyingPassword: false,
     isSaving: false,
     isDeleting: false,
-    verifiedAddPassword: '',
+    verifiedPassword: '',
+    pendingAuth: null,
     pendingDeleteId: null
   };
 
@@ -58,6 +59,10 @@
       passwordModal: document.getElementById('passwordModal'),
       passwordForm: document.getElementById('passwordForm'),
       passwordErrorBanner: document.getElementById('passwordErrorBanner'),
+      passwordInputGroup: document.getElementById('passwordInputGroup'),
+      sheetReadyBox: document.getElementById('sheetReadyBox'),
+      sheetDirectLink: document.getElementById('sheetDirectLink'),
+      passwordModalFooter: document.getElementById('passwordModalFooter'),
       fieldAdminPassword: document.getElementById('fieldAdminPassword'),
       btnClosePasswordModal: document.getElementById('btnClosePasswordModal'),
       btnCancelPasswordModal: document.getElementById('btnCancelPasswordModal'),
@@ -84,7 +89,13 @@
   }
 
   function bindEvents() {
-    el.btnAddProject.addEventListener('click', openPasswordModal);
+    el.btnAddProject.addEventListener('click', function () {
+      openPasswordModal('add', null);
+    });
+
+    el.sheetDirectLink.addEventListener('click', function () {
+      closePasswordModal();
+    });
 
     el.passwordForm.addEventListener('submit', handlePasswordSubmit);
     el.btnClosePasswordModal.addEventListener('click', closePasswordModal);
@@ -306,28 +317,35 @@
     var bottom = document.createElement('div');
     bottom.className = 'card-bottom';
 
-    var links = [
-      { label: 'Web App', url: project.url_webapp, primary: true },
-      { label: 'Script Editor', url: project.url_script, primary: false },
-      { label: 'Spreadsheet', url: project.url_sheet, primary: false }
-    ].filter(function (item) {
-      return isSafeHttpsUrl(item.url);
-    });
+    var hasWebApp = isSafeHttpsUrl(project.url_webapp);
+    var hasSheet = Boolean(project.has_sheet || isSafeHttpsUrl(project.url_sheet));
 
-    if (links.length > 0) {
+    if (hasWebApp || hasSheet) {
       var linksRow = document.createElement('div');
       linksRow.className = 'card-links';
 
-      links.forEach(function (item) {
-        var anchor = document.createElement('a');
-        anchor.className = 'link-btn' + (item.primary ? ' link-btn-primary' : '');
-        anchor.href = item.url.trim();
-        anchor.target = '_blank';
-        anchor.rel = 'noopener noreferrer';
-        anchor.appendChild(document.createTextNode(item.label));
-        anchor.appendChild(createExternalIcon());
-        linksRow.appendChild(anchor);
-      });
+      if (hasWebApp) {
+        var openAnchor = document.createElement('a');
+        openAnchor.className = 'link-btn link-btn-primary';
+        openAnchor.href = project.url_webapp.trim();
+        openAnchor.target = '_blank';
+        openAnchor.rel = 'noopener noreferrer';
+        openAnchor.appendChild(document.createTextNode('Buka'));
+        openAnchor.appendChild(createExternalIcon());
+        linksRow.appendChild(openAnchor);
+      }
+
+      if (hasSheet) {
+        var sheetBtn = document.createElement('button');
+        sheetBtn.type = 'button';
+        sheetBtn.className = 'link-btn';
+        sheetBtn.appendChild(document.createTextNode('Spreadsheet'));
+        sheetBtn.appendChild(createExternalIcon());
+        sheetBtn.addEventListener('click', function () {
+          openPasswordModal('sheet', project);
+        });
+        linksRow.appendChild(sheetBtn);
+      }
 
       bottom.appendChild(linksRow);
     }
@@ -347,7 +365,7 @@
     editBtn.className = 'btn btn-secondary btn-sm';
     editBtn.textContent = 'Ubah';
     editBtn.addEventListener('click', function () {
-      openProjectModal(project);
+      openPasswordModal('edit', project);
     });
 
     var deleteBtn = document.createElement('button');
@@ -355,7 +373,7 @@
     deleteBtn.className = 'btn btn-ghost-danger btn-sm';
     deleteBtn.textContent = 'Hapus';
     deleteBtn.addEventListener('click', function () {
-      openDeleteModal(project);
+      openPasswordModal('delete', project);
     });
 
     actions.appendChild(editBtn);
@@ -382,10 +400,15 @@
     renderProjects();
   }
 
-  function openPasswordModal() {
-    state.verifiedAddPassword = '';
+  function openPasswordModal(actionType, project) {
+    state.verifiedPassword = '';
+    state.pendingAuth = { type: actionType, project: project || null };
     el.passwordForm.reset();
     hidePasswordError();
+    el.passwordInputGroup.classList.remove('is-hidden');
+    el.passwordModalFooter.classList.remove('is-hidden');
+    el.sheetReadyBox.classList.add('is-hidden');
+    el.sheetDirectLink.removeAttribute('href');
     el.passwordModal.classList.remove('is-hidden');
     el.fieldAdminPassword.focus();
   }
@@ -394,14 +417,17 @@
     if (state.isVerifyingPassword) {
       return;
     }
+    state.pendingAuth = null;
     el.passwordModal.classList.add('is-hidden');
     el.passwordForm.reset();
+    el.sheetReadyBox.classList.add('is-hidden');
+    el.sheetDirectLink.removeAttribute('href');
     hidePasswordError();
   }
 
   function handlePasswordSubmit(event) {
     event.preventDefault();
-    if (state.isVerifyingPassword) {
+    if (state.isVerifyingPassword || !state.pendingAuth) {
       return;
     }
 
@@ -412,24 +438,72 @@
       return;
     }
 
+    var action = state.pendingAuth;
     hidePasswordError();
     setVerifyingState(true);
+
+    if (action.type === 'edit' && action.project) {
+      google.script.run
+        .withSuccessHandler(function (fullProject) {
+          setVerifyingState(false);
+          state.verifiedPassword = password;
+          state.pendingAuth = null;
+          el.passwordModal.classList.add('is-hidden');
+          el.passwordForm.reset();
+          openProjectModal(fullProject);
+        })
+        .withFailureHandler(handlePasswordFailure)
+        .getProjectDetail(action.project.id, password);
+      return;
+    }
+
+    if (action.type === 'sheet' && action.project) {
+      google.script.run
+        .withSuccessHandler(function (sheetUrl) {
+          setVerifyingState(false);
+          if (!isSafeHttpsUrl(sheetUrl)) {
+            showPasswordError('URL Spreadsheet tidak valid.');
+            return;
+          }
+          var cleanUrl = sheetUrl.trim();
+          var opened = window.open(cleanUrl, '_blank', 'noopener,noreferrer');
+          if (opened) {
+            closePasswordModal();
+          } else {
+            el.passwordInputGroup.classList.add('is-hidden');
+            el.passwordModalFooter.classList.add('is-hidden');
+            el.sheetDirectLink.href = cleanUrl;
+            el.sheetReadyBox.classList.remove('is-hidden');
+          }
+        })
+        .withFailureHandler(handlePasswordFailure)
+        .getProjectSheetUrl(action.project.id, password);
+      return;
+    }
 
     google.script.run
       .withSuccessHandler(function () {
         setVerifyingState(false);
-        state.verifiedAddPassword = password;
+        state.verifiedPassword = password;
+        state.pendingAuth = null;
         el.passwordModal.classList.add('is-hidden');
         el.passwordForm.reset();
-        openProjectModal(null);
+
+        if (action.type === 'delete' && action.project) {
+          openDeleteModal(action.project);
+        } else {
+          openProjectModal(null);
+        }
       })
-      .withFailureHandler(function (err) {
-        setVerifyingState(false);
-        showPasswordError(extractErrorMessage(err, 'Password salah.'));
-        el.fieldAdminPassword.focus();
-        el.fieldAdminPassword.select();
-      })
+      .withFailureHandler(handlePasswordFailure)
       .verifyAdminPassword(password);
+  }
+
+  function handlePasswordFailure(err) {
+    setVerifyingState(false);
+    showPasswordError(extractErrorMessage(err, 'Password salah.'));
+    el.fieldAdminPassword.focus();
+    el.fieldAdminPassword.select();
   }
 
   function setVerifyingState(verifying) {
@@ -479,7 +553,7 @@
     if (state.isSaving) {
       return;
     }
-    state.verifiedAddPassword = '';
+    state.verifiedPassword = '';
     el.projectModal.classList.add('is-hidden');
     hideFormError();
   }
@@ -524,7 +598,7 @@
         setSavingState(false);
         showFormError(extractErrorMessage(err, 'Gagal menyimpan project.'));
       })
-      .saveProject(payload, isEdit ? '' : state.verifiedAddPassword);
+      .saveProject(payload, state.verifiedPassword);
   }
 
   function validateClientPayload(data) {
@@ -604,6 +678,7 @@
       return;
     }
     state.pendingDeleteId = null;
+    state.verifiedPassword = '';
     el.deleteModal.classList.add('is-hidden');
   }
 
@@ -613,6 +688,7 @@
     }
 
     var targetId = state.pendingDeleteId;
+    var pwd = state.verifiedPassword;
     setDeletingState(true);
 
     google.script.run
@@ -630,7 +706,7 @@
         closeDeleteModal();
         showToast(extractErrorMessage(err, 'Gagal menghapus project.'), 'error');
       })
-      .deleteProject(targetId);
+      .deleteProject(targetId, pwd);
   }
 
   function setDeletingState(deleting) {
