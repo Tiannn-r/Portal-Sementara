@@ -18,18 +18,6 @@
   --danger: #b91c1c;
   --danger-hover: #991b1b;
 
-  --status-ide-bg: #eef2ff;
-  --status-ide-text: #3730a3;
-
-  --status-dikerjakan-bg: #fef3c7;
-  --status-dikerjakan-text: #92400e;
-
-  --status-aktif-bg: #dcfce7;
-  --status-aktif-text: #166534;
-
-  --status-arsip-bg: #f3f4f6;
-  --status-arsip-text: #4b5563;
-
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 14px;
@@ -321,37 +309,6 @@ body {
   font-weight: 500;
 }
 
-.status-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.badge-ide {
-  background-color: var(--status-ide-bg);
-  color: var(--status-ide-text);
-}
-
-.badge-dikerjakan {
-  background-color: var(--status-dikerjakan-bg);
-  color: var(--status-dikerjakan-text);
-}
-
-.badge-aktif {
-  background-color: var(--status-aktif-bg);
-  color: var(--status-aktif-text);
-}
-
-.badge-arsip {
-  background-color: var(--status-arsip-bg);
-  color: var(--status-arsip-text);
-}
-
 .card-desc {
   margin: 0;
   font-size: 13px;
@@ -546,12 +503,6 @@ body {
   margin-bottom: 12px;
 }
 
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
 .form-label {
   display: block;
   margin-bottom: 5px;
@@ -641,11 +592,6 @@ body {
 
   .project-grid {
     grid-template-columns: 1fr;
-  }
-
-  .form-row {
-    grid-template-columns: 1fr;
-    gap: 0;
   }
 
   .modal-dialog {

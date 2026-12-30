@@ -2,14 +2,6 @@
 (function () {
   'use strict';
 
-  var ALLOWED_STATUSES = ['Ide', 'Dikerjakan', 'Aktif', 'Arsip'];
-  var STATUS_BADGE_CLASSES = {
-    Ide: 'badge-ide',
-    Dikerjakan: 'badge-dikerjakan',
-    Aktif: 'badge-aktif',
-    Arsip: 'badge-arsip'
-  };
-
   var state = {
     projects: [],
     searchQuery: '',
@@ -48,10 +40,8 @@
       fieldNama: document.getElementById('fieldNama'),
       fieldKategori: document.getElementById('fieldKategori'),
       kategoriSuggestions: document.getElementById('kategoriSuggestions'),
-      fieldStatus: document.getElementById('fieldStatus'),
       fieldDeskripsi: document.getElementById('fieldDeskripsi'),
       fieldUrlWebapp: document.getElementById('fieldUrlWebapp'),
-      fieldUrlScript: document.getElementById('fieldUrlScript'),
       fieldUrlSheet: document.getElementById('fieldUrlSheet'),
       fieldCatatan: document.getElementById('fieldCatatan'),
       btnSaveProject: document.getElementById('btnSaveProject'),
@@ -290,12 +280,7 @@
       titleWrap.appendChild(catTag);
     }
 
-    var badge = document.createElement('span');
-    badge.className = 'status-badge ' + (STATUS_BADGE_CLASSES[project.status] || 'badge-arsip');
-    badge.textContent = project.status || 'Ide';
-
     header.appendChild(titleWrap);
-    header.appendChild(badge);
     top.appendChild(header);
 
     if (project.deskripsi) {
@@ -532,17 +517,14 @@
       el.fieldId.value = project.id || '';
       el.fieldNama.value = project.nama || '';
       el.fieldKategori.value = project.kategori || '';
-      el.fieldStatus.value = ALLOWED_STATUSES.indexOf(project.status) !== -1 ? project.status : 'Ide';
       el.fieldDeskripsi.value = project.deskripsi || '';
       el.fieldUrlWebapp.value = project.url_webapp || '';
-      el.fieldUrlScript.value = project.url_script || '';
       el.fieldUrlSheet.value = project.url_sheet || '';
       el.fieldCatatan.value = project.catatan || '';
     } else {
       el.projectModalTitle.textContent = 'Tambah Project';
       el.projectForm.reset();
       el.fieldId.value = '';
-      el.fieldStatus.value = 'Ide';
     }
 
     el.projectModal.classList.remove('is-hidden');
@@ -568,10 +550,8 @@
       id: el.fieldId.value.trim(),
       nama: el.fieldNama.value.trim(),
       kategori: el.fieldKategori.value.trim(),
-      status: el.fieldStatus.value.trim(),
       deskripsi: el.fieldDeskripsi.value.trim(),
       url_webapp: el.fieldUrlWebapp.value.trim(),
-      url_script: el.fieldUrlScript.value.trim(),
       url_sheet: el.fieldUrlSheet.value.trim(),
       catatan: el.fieldCatatan.value.trim()
     };
@@ -606,13 +586,8 @@
       return 'Nama project wajib diisi.';
     }
 
-    if (ALLOWED_STATUSES.indexOf(data.status) === -1) {
-      return 'Status harus Ide, Dikerjakan, Aktif, atau Arsip.';
-    }
-
     var urlFields = [
       { value: data.url_webapp, label: 'URL Web App' },
-      { value: data.url_script, label: 'URL Script Editor' },
       { value: data.url_sheet, label: 'URL Spreadsheet' }
     ];
 

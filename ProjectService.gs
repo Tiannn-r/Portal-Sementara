@@ -129,12 +129,13 @@ function saveProject(data, password) {
 
     if (!cleanData.id) {
       var newId = Utilities.getUuid();
+      var initialStatus = cleanData.status || 'Aktif';
       var newRow = [
         newId,
         cleanData.nama,
         cleanData.deskripsi,
         cleanData.kategori,
-        cleanData.status,
+        initialStatus,
         cleanData.url_webapp,
         cleanData.url_script,
         cleanData.url_sheet,
@@ -150,7 +151,7 @@ function saveProject(data, password) {
         nama: cleanData.nama,
         deskripsi: cleanData.deskripsi,
         kategori: cleanData.kategori,
-        status: cleanData.status,
+        status: initialStatus,
         url_webapp: cleanData.url_webapp,
         url_script: cleanData.url_script,
         url_sheet: cleanData.url_sheet,
@@ -171,14 +172,17 @@ function saveProject(data, password) {
       : now;
     var dibuatIso = toIsoString_(dibuatValue) || nowIso;
 
+    var finalStatus = cleanData.status || toTrimmedString_(rowInfo.values[4]) || 'Aktif';
+    var finalUrlScript = cleanData.url_script || toTrimmedString_(rowInfo.values[6]);
+
     var updatedRow = [
       cleanData.id,
       cleanData.nama,
       cleanData.deskripsi,
       cleanData.kategori,
-      cleanData.status,
+      finalStatus,
       cleanData.url_webapp,
-      cleanData.url_script,
+      finalUrlScript,
       cleanData.url_sheet,
       cleanData.catatan,
       dibuatValue,
@@ -192,9 +196,9 @@ function saveProject(data, password) {
       nama: cleanData.nama,
       deskripsi: cleanData.deskripsi,
       kategori: cleanData.kategori,
-      status: cleanData.status,
+      status: finalStatus,
       url_webapp: cleanData.url_webapp,
-      url_script: cleanData.url_script,
+      url_script: finalUrlScript,
       url_sheet: cleanData.url_sheet,
       catatan: cleanData.catatan,
       dibuat: dibuatIso,
@@ -256,7 +260,7 @@ function validate(data) {
   }
 
   var status = toTrimmedString_(data.status);
-  if (ALLOWED_STATUSES.indexOf(status) === -1) {
+  if (status && ALLOWED_STATUSES.indexOf(status) === -1) {
     throw new Error('Status tidak valid. Pilihan yang diperbolehkan: ' + ALLOWED_STATUSES.join(', ') + '.');
   }
 
