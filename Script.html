@@ -40,7 +40,6 @@
     btnRetryLoad: document.getElementById('btnRetryLoad'),
     emptyState: document.getElementById('emptyState'),
     emptyStateTitle: document.getElementById('emptyStateTitle'),
-    emptyStateDesc: document.getElementById('emptyStateDesc'),
     btnResetFilters: document.getElementById('btnResetFilters'),
     projectGrid: document.getElementById('projectGrid'),
 
@@ -156,7 +155,7 @@
       })
       .withFailureHandler(function (err) {
         state.isLoading = false;
-        el.errorStateMessage.textContent = extractErrorMessage(err, 'Gagal memuat daftar project.');
+        el.errorStateMessage.textContent = extractErrorMessage(err, 'Gagal memuat data.');
         showState('error');
       })
       .getProjects();
@@ -291,15 +290,13 @@
 
     if (state.projects.length === 0) {
       el.emptyStateTitle.textContent = 'Belum ada project.';
-      el.emptyStateDesc.textContent = 'Klik "+ Project" untuk menambahkan project pertama Anda.';
       el.btnResetFilters.classList.add('is-hidden');
       showState('empty');
       return;
     }
 
     if (filtered.length === 0) {
-      el.emptyStateTitle.textContent = 'Tidak ada project yang cocok.';
-      el.emptyStateDesc.textContent = 'Ubah kata kunci pencarian atau filter status/kategori.';
+      el.emptyStateTitle.textContent = 'Tidak ada hasil.';
       el.btnResetFilters.classList.remove('is-hidden');
       showState('empty');
       return;
@@ -314,6 +311,25 @@
     showState('grid');
   }
 
+  function createExternalIcon() {
+    var svgNS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'link-icon');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+
+    var path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', 'M6.5 3.5H3.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3M9.5 2.5h4v4M13.5 2.5 7 9');
+    path.setAttribute('stroke', 'currentColor');
+    path.setAttribute('stroke-width', '1.4');
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+
+    svg.appendChild(path);
+    return svg;
+  }
+
   function createProjectCard(project) {
     var card = document.createElement('article');
     card.className = 'project-card';
@@ -324,42 +340,42 @@
     var header = document.createElement('div');
     header.className = 'card-header';
 
+    var titleWrap = document.createElement('div');
+    titleWrap.className = 'card-title-wrap';
+
     var title = document.createElement('h3');
     title.className = 'card-title';
     title.textContent = project.nama || 'Tanpa Nama';
-
-    var badge = document.createElement('span');
-    badge.className = 'status-badge ' + (STATUS_BADGE_CLASSES[project.status] || 'badge-arsip');
-    badge.textContent = project.status || 'Ide';
-
-    header.appendChild(title);
-    header.appendChild(badge);
-    top.appendChild(header);
-
-    var meta = document.createElement('div');
-    meta.className = 'card-meta';
+    titleWrap.appendChild(title);
 
     if (project.kategori) {
       var catTag = document.createElement('span');
       catTag.className = 'category-tag';
       catTag.textContent = project.kategori;
-      meta.appendChild(catTag);
+      titleWrap.appendChild(catTag);
     }
 
-    var updatedSpan = document.createElement('span');
-    updatedSpan.textContent = 'Diubah: ' + formatDate(project.diubah || project.dibuat);
-    meta.appendChild(updatedSpan);
-    top.appendChild(meta);
+    var badge = document.createElement('span');
+    badge.className = 'status-badge ' + (STATUS_BADGE_CLASSES[project.status] || 'badge-arsip');
+    badge.textContent = project.status || 'Ide';
 
-    var desc = document.createElement('p');
+    header.appendChild(titleWrap);
+    header.appendChild(badge);
+    top.appendChild(header);
+
     if (project.deskripsi) {
+      var desc = document.createElement('p');
       desc.className = 'card-desc';
       desc.textContent = project.deskripsi;
-    } else {
-      desc.className = 'card-desc card-desc-empty';
-      desc.textContent = 'Tidak ada deskripsi.';
+      top.appendChild(desc);
     }
-    top.appendChild(desc);
+
+    if (project.catatan) {
+      var note = document.createElement('div');
+      note.className = 'card-note';
+      note.textContent = project.catatan;
+      top.appendChild(note);
+    }
 
     card.appendChild(top);
 
@@ -367,9 +383,9 @@
     bottom.className = 'card-bottom';
 
     var links = [
-      { label: 'Web App', url: project.url_webapp },
-      { label: 'Script Editor', url: project.url_script },
-      { label: 'Spreadsheet', url: project.url_sheet }
+      { label: 'Web App', url: project.url_webapp, primary: true },
+      { label: 'Script Editor', url: project.url_script, primary: false },
+      { label: 'Spreadsheet', url: project.url_sheet, primary: false }
     ].filter(function (item) {
       return isSafeHttpsUrl(item.url);
     });
@@ -380,16 +396,24 @@
 
       links.forEach(function (item) {
         var anchor = document.createElement('a');
-        anchor.className = 'link-btn';
+        anchor.className = 'link-btn' + (item.primary ? ' link-btn-primary' : '');
         anchor.href = item.url.trim();
         anchor.target = '_blank';
         anchor.rel = 'noopener noreferrer';
-        anchor.textContent = item.label;
+        anchor.appendChild(document.createTextNode(item.label));
+        anchor.appendChild(createExternalIcon());
         linksRow.appendChild(anchor);
       });
 
       bottom.appendChild(linksRow);
     }
+
+    var footerMeta = document.createElement('div');
+    footerMeta.className = 'card-footer-meta';
+
+    var dateSpan = document.createElement('span');
+    dateSpan.className = 'card-date';
+    dateSpan.textContent = formatDate(project.diubah || project.dibuat);
 
     var actions = document.createElement('div');
     actions.className = 'card-actions';
@@ -412,7 +436,10 @@
 
     actions.appendChild(editBtn);
     actions.appendChild(deleteBtn);
-    bottom.appendChild(actions);
+
+    footerMeta.appendChild(dateSpan);
+    footerMeta.appendChild(actions);
+    bottom.appendChild(footerMeta);
 
     card.appendChild(bottom);
     return card;
@@ -503,7 +530,7 @@
         upsertLocalProject(savedProject);
         closeProjectModal();
         refreshDerivedUI();
-        showToast(isEdit ? 'Project berhasil diperbarui.' : 'Project berhasil ditambahkan.', 'success');
+        showToast(isEdit ? 'Project diperbarui.' : 'Project ditambahkan.', 'success');
       })
       .withFailureHandler(function (err) {
         setSavingState(false);
@@ -518,7 +545,7 @@
     }
 
     if (ALLOWED_STATUSES.indexOf(data.status) === -1) {
-      return 'Status tidak valid. Pilih Ide, Dikerjakan, Aktif, atau Arsip.';
+      return 'Status harus Ide, Dikerjakan, Aktif, atau Arsip.';
     }
 
     var urlFields = [
@@ -579,7 +606,7 @@
 
   function openDeleteModal(project) {
     state.pendingDeleteId = project.id;
-    el.deleteProjectName.textContent = project.nama || 'Project ini';
+    el.deleteProjectName.textContent = project.nama || 'project ini';
     el.deleteModal.classList.remove('is-hidden');
     el.btnConfirmDelete.focus();
   }
@@ -608,7 +635,7 @@
         });
         closeDeleteModal();
         refreshDerivedUI();
-        showToast('Project berhasil dihapus.', 'success');
+        showToast('Project dihapus.', 'success');
       })
       .withFailureHandler(function (err) {
         setDeletingState(false);
@@ -672,10 +699,6 @@
     return fallback;
   }
 
-  /**
-   * Helper escape HTML apabila diperlukan untuk rendering string aman.
-   * Seluruh DOM utama di atas menggunakan textContent untuk mencegah XSS.
-   */
   function escapeHtml(str) {
     return String(str || '')
       .replace(/&/g, '&amp;')
